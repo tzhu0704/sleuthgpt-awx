@@ -1,0 +1,20 @@
+---
+- name: Manage OS packages
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    package_names: "{{ package_name | default('') }}"
+    package_state: present
+  tasks:
+    - name: Validate package_names
+      ansible.builtin.assert:
+        that:
+          - package_names | string | length > 0
+        fail_msg: "请传入 package_name，例如：htop 或 ['htop','curl']"
+
+    - name: Manage packages
+      ansible.builtin.package:
+        name: "{{ package_names }}"
+        state: "{{ package_state }}"
+

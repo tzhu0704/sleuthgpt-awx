@@ -1,0 +1,16 @@
+---
+- name: Host connectivity check
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Run Ansible ping
+      ansible.builtin.ping:
+
+    - name: Check remote identity
+      ansible.builtin.shell: "id && hostname && date"
+      register: identity_result
+      changed_when: false
+
+    - name: Show connectivity result
+      ansible.builtin.debug:
+        var: identity_result.stdout_lines

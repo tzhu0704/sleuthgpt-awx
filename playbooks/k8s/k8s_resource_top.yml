@@ -1,0 +1,67 @@
+---
+- name: Kubernetes resource usage via metrics API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    namespace: ""
+  tasks:
+    - name: Get resource usage via K8s metrics API
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os
+        from kubernetes import client, config
+
+        ns = os.environ.get("NAMESPACE", "")
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        custom = client.CustomObjectsApi()
+        v1 = client.CoreV1Api()
+
+        print("=== Node Metrics ===")
+        try:
+            node_metrics = custom.list_cluster_custom_object("metrics.k8s.io", "v1beta1", "nodes", _request_timeout=10)
+            for item in node_metrics.get("items", []):
+                name = item["metadata"]["name"]
+                usage = item.get("usage", {})
+                cpu = usage.get("cpu", "?")
+                mem = usage.get("memory", "?")
+                print(f"  {name:<30} CPU={cpu:<10} Memory={mem}")
+        except Exception as e:
+            print(f"  Metrics API not available ({e})")
+            print("  Showing node capacity instead:")
+            nodes = v1.list_node(_request_timeout=10).items
+            for node in nodes:
+                cap = node.status.capacity or {}
+                print(f"  {node.metadata.name:<30} CPU={cap.get('cpu','?')} Memory={cap.get('memory','?')}")
+
+        print()
+        label = f"Pod Metrics in namespace {ns}" if ns else "Pod Metrics (All Namespaces)"
+        print(f"=== {label} ===")
+        try:
+            if ns:
+                pod_metrics = custom.list_namespaced_custom_object("metrics.k8s.io", "v1beta1", ns, "pods", _request_timeout=10)
+            else:
+                pod_metrics = custom.list_cluster_custom_object("metrics.k8s.io", "v1beta1", "pods", _request_timeout=10)
+            for item in pod_metrics.get("items", []):
+                name = item["metadata"]["name"]
+                pns = item["metadata"]["namespace"]
+                containers = item.get("containers", [])
+                total_cpu = 0
+                for c in containers:
+                    cpu_str = c.get("usage",{}).get("cpu","0")
+                    if cpu_str.endswith("m"):
+                        total_cpu += int(cpu_str[:-1])
+                    elif cpu_str.endswith("n"):
+                        total_cpu += int(cpu_str[:-1]) // 1000000
+                print(f"  {pns}/{name:<40} CPU={total_cpu}m")
+        except Exception as e:
+            print(f"  Pod metrics not available: {e}")
+        PY
+      register: result
+      changed_when: false
+      environment:
+        NAMESPACE: "{{ namespace }}"
+
+    - name: Resource usage report
+      ansible.builtin.debug:
+        var: result.stdout_lines

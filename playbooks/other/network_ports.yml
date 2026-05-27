@@ -1,0 +1,15 @@
+---
+- name: Listening ports check
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Collect listening ports
+      ansible.builtin.shell: "ss -lntup || netstat -lntup || true"
+      register: ports_result
+      changed_when: false
+
+    - name: Show listening ports
+      ansible.builtin.debug:
+        var: ports_result.stdout_lines
+

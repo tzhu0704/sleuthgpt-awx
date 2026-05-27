@@ -1,0 +1,35 @@
+---
+- name: Disk cleanup
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    dry_run: true
+    journal_vacuum_time: 7d
+  tasks:
+    - name: Show cleanup candidates
+      ansible.builtin.shell: |
+        du -sh /var/log /var/cache/apt /tmp 2>/dev/null || true
+        journalctl --disk-usage 2>/dev/null || true
+      register: cleanup_candidates
+      changed_when: false
+
+    - name: Clean apt cache
+      ansible.builtin.command: apt-get clean
+      when: not dry_run | bool
+
+    - name: Vacuum journal
+      ansible.builtin.command: "journalctl --vacuum-time={{ journal_vacuum_time }}"
+      when: not dry_run | bool
+      failed_when: false
+
+    - name: Remove old temporary files
+      ansible.builtin.shell: "find /tmp -xdev -type f -mtime +7 -print -delete"
+      when: not dry_run | bool
+
+    - name: Show cleanup result
+      ansible.builtin.debug:
+        msg:
+          dry_run: "{{ dry_run }}"
+          candidates: "{{ cleanup_candidates.stdout_lines }}"
+

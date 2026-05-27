@@ -1,0 +1,61 @@
+---
+- name: Kubernetes workload diagnostics via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    namespace: default
+  tasks:
+    - name: Get workload diagnostics via K8s API
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os
+        from kubernetes import client, config
+
+        ns = os.environ.get("NAMESPACE", "default")
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        v1 = client.CoreV1Api()
+        apps_v1 = client.AppsV1Api()
+        batch_v1 = client.BatchV1Api()
+
+        print(f"=== Namespace: {ns} ===")
+
+        print("\n--- Deployments ---")
+        for d in apps_v1.list_namespaced_deployment(ns, _request_timeout=10).items:
+            print(f"  deployment/{d.metadata.name}  ready={d.status.ready_replicas or 0}/{d.status.replicas or 0}")
+
+        print("\n--- StatefulSets ---")
+        for s in apps_v1.list_namespaced_stateful_set(ns, _request_timeout=10).items:
+            print(f"  statefulset/{s.metadata.name}  ready={s.status.ready_replicas or 0}/{s.status.replicas or 0}")
+
+        print("\n--- DaemonSets ---")
+        for ds in apps_v1.list_namespaced_daemon_set(ns, _request_timeout=10).items:
+            print(f"  daemonset/{ds.metadata.name}  ready={ds.status.number_ready}/{ds.status.desired_number_scheduled}")
+
+        print("\n--- Pods ---")
+        for p in v1.list_namespaced_pod(ns, _request_timeout=10).items:
+            ready = sum(1 for c in p.status.container_statuses or [] if c.ready)
+            total = len(p.status.container_statuses or [])
+            restart = sum(c.restart_count for c in p.status.container_statuses or [])
+            print(f"  pod/{p.metadata.name}  {ready}/{total}  Restarts={restart}  Phase={p.status.phase}  Node={p.spec.node_name}")
+
+        print("\n--- Services ---")
+        for svc in v1.list_namespaced_service(ns, _request_timeout=10).items:
+            ports = [f"{p.port}:{p.target_port}/{p.protocol}" for p in svc.spec.ports or []]
+            print(f"  svc/{svc.metadata.name}  Type={svc.spec.type}  ClusterIP={svc.spec.cluster_ip}  Ports={ports}")
+
+        print("\n--- Recent Events ---")
+        events = v1.list_namespaced_event(ns, _request_timeout=10).items
+        events.sort(key=lambda e: str(e.last_timestamp or ""), reverse=True)
+        for e in events[:20]:
+            ts = str(e.last_timestamp)[:19] if e.last_timestamp else "N/A"
+            print(f"  {ts} {e.type:<8} {e.reason:<20} {(e.message or '')[:100]}")
+        PY
+      register: result
+      changed_when: false
+      environment:
+        NAMESPACE: "{{ namespace }}"
+
+    - name: Workload diagnostics report
+      ansible.builtin.debug:
+        var: result.stdout_lines

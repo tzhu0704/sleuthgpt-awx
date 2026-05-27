@@ -1,0 +1,51 @@
+nameOverride: awx
+
+operator:
+  image:
+    repository: 10.0.0.141:30500/quay.io/ansible/awx-operator
+    tag: "2.19.1"
+    pullPolicy: IfNotPresent
+  watchNamespace: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 1500m
+      memory: 960Mi
+
+awx:
+  enabled: true
+  name: awx
+  adminUser: admin
+  adminPassword: Admin@123
+  secretKey: d12da0d2b273c3fb2bbd2e7134edea7e3dd98228a603e9cec133f23a12849ff2
+  serviceType: nodeport
+  nodePort: 31080
+  ingressType: none
+  image:
+    repository: 10.0.0.141:30500/quay.io/ansible/awx
+    tag: "24.6.1"
+    pullPolicy: IfNotPresent
+  redis:
+    repository: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/redis
+    tag: "7"
+  ee:
+    repository: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/quay.io/ansible/awx-ee
+    tag: "24.6.1"
+  projectsPersistence: false
+  noLog: true
+
+postgres:
+  external: true
+  host: 10.0.0.102
+  port: "5432"
+  database: awx
+  username: awx
+  password: awxpass
+  sslmode: prefer
+  targetSessionAttrs: read-write
+  type: unmanaged
+
+rbac:
+  create: true

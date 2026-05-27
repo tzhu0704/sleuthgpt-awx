@@ -1,0 +1,20 @@
+---
+- name: Reboot host
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    dry_run: true
+    reboot_timeout: 600
+  tasks:
+    - name: Show reboot target
+      ansible.builtin.debug:
+        msg:
+          dry_run: "{{ dry_run }}"
+          target: "{{ inventory_hostname }}"
+
+    - name: Reboot host when explicitly enabled
+      ansible.builtin.reboot:
+        reboot_timeout: "{{ reboot_timeout | int }}"
+      when: not dry_run | bool
+

@@ -1,0 +1,18 @@
+# Helm chart dependencies
+charts/
+*.tgz
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets/temp files
+*.tmp
+*.bak

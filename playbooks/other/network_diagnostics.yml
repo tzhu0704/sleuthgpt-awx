@@ -1,0 +1,38 @@
+---
+- name: Network diagnostics
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    target_host: 8.8.8.8
+    dns_name: www.baidu.com
+  tasks:
+    - name: Collect IP address
+      ansible.builtin.command: ip addr
+      register: ip_addr_result
+      changed_when: false
+
+    - name: Collect routes
+      ansible.builtin.command: ip route
+      register: route_result
+      changed_when: false
+
+    - name: Ping target host
+      ansible.builtin.command: "ping -c 4 -W 2 {{ target_host }}"
+      register: ping_result
+      changed_when: false
+      failed_when: false
+
+    - name: Resolve DNS name
+      ansible.builtin.shell: "getent hosts {{ dns_name }} || nslookup {{ dns_name }} || true"
+      register: dns_result
+      changed_when: false
+
+    - name: Show network report
+      ansible.builtin.debug:
+        msg:
+          ip_addr: "{{ ip_addr_result.stdout_lines }}"
+          routes: "{{ route_result.stdout_lines }}"
+          ping: "{{ ping_result.stdout_lines }}"
+          dns: "{{ dns_result.stdout_lines }}"
+

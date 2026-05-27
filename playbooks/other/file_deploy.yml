@@ -1,0 +1,28 @@
+---
+- name: Deploy text file
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    dest_path: ""
+    file_content: ""
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  tasks:
+    - name: Validate file variables
+      ansible.builtin.assert:
+        that:
+          - dest_path | length > 0
+        fail_msg: "dest_path 必填"
+
+    - name: Deploy content
+      ansible.builtin.copy:
+        dest: "{{ dest_path }}"
+        content: "{{ file_content }}"
+        owner: "{{ owner }}"
+        group: "{{ group }}"
+        mode: "{{ mode }}"
+        backup: "{{ backup | bool }}"
+

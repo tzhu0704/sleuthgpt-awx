@@ -1,0 +1,37 @@
+---
+- name: System health check
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Collect uptime
+      ansible.builtin.command: uptime
+      register: uptime_result
+      changed_when: false
+
+    - name: Collect memory usage
+      ansible.builtin.command: free -h
+      register: memory_result
+      changed_when: false
+
+    - name: Collect disk usage
+      ansible.builtin.command: df -hT
+      register: disk_result
+      changed_when: false
+
+    - name: Collect top CPU processes
+      ansible.builtin.shell: "ps -eo pid,ppid,user,stat,pcpu,pmem,comm,args --sort=-pcpu | head -20"
+      register: cpu_process_result
+      changed_when: false
+
+    - name: Show system report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ inventory_hostname }}"
+          os: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+          kernel: "{{ ansible_kernel }}"
+          uptime: "{{ uptime_result.stdout }}"
+          memory: "{{ memory_result.stdout_lines }}"
+          disk: "{{ disk_result.stdout_lines }}"
+          top_cpu_processes: "{{ cpu_process_result.stdout_lines }}"
+

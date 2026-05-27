@@ -1,0 +1,37 @@
+---
+- name: Controlled bash execution
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    bash_command: ""
+    dry_run: true
+  tasks:
+    - name: Validate bash command
+      ansible.builtin.assert:
+        that:
+          - bash_command | length > 0
+        fail_msg: "bash_command 必填"
+
+    - name: Show command in dry run mode
+      ansible.builtin.debug:
+        msg:
+          dry_run: "{{ dry_run }}"
+          command: "{{ bash_command }}"
+      when: dry_run | bool
+
+    - name: Execute bash command
+      ansible.builtin.shell: "{{ bash_command }}"
+      args:
+        executable: /bin/bash
+      register: bash_result
+      when: not dry_run | bool
+
+    - name: Show bash result
+      ansible.builtin.debug:
+        msg:
+          rc: "{{ bash_result.rc | default('dry_run') }}"
+          stdout: "{{ bash_result.stdout_lines | default([]) }}"
+          stderr: "{{ bash_result.stderr_lines | default([]) }}"
+      when: not dry_run | bool
+

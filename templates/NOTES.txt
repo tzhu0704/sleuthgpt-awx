@@ -1,0 +1,12 @@
+AWX Operator chart rendered.
+
+Access, when service_type=nodeport:
+  http://<node-ip>:{{ .Values.awx.nodePort }}
+
+Default credentials from values.yaml:
+  username: {{ .Values.awx.adminUser }}
+  password: stored in Secret {{ .Values.awx.name }}-admin-password
+
+Health checks:
+  kubectl -n {{ .Release.Namespace }} get deploy,pod,svc,awx
+  curl http://<node-ip>:{{ .Values.awx.nodePort }}/api/v2/ping/

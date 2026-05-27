@@ -1,0 +1,18 @@
+---
+- name: Firewall diagnostics
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Collect firewall status
+      ansible.builtin.shell: |
+        ufw status verbose 2>/dev/null || true
+        iptables -S 2>/dev/null || true
+        nft list ruleset 2>/dev/null || true
+      register: firewall_result
+      changed_when: false
+
+    - name: Show firewall diagnostics
+      ansible.builtin.debug:
+        var: firewall_result.stdout_lines
+

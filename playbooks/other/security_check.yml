@@ -1,0 +1,39 @@
+---
+- name: Security baseline check
+  hosts: all
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Check SSH daemon configuration
+      ansible.builtin.shell: |
+        set -o pipefail
+        sshd -T 2>/dev/null | egrep '^(permitrootlogin|passwordauthentication|pubkeyauthentication|permittemp|x11forwarding|maxauthtries|clientaliveinterval|clientalivecountmax) ' || true
+      args:
+        executable: /bin/bash
+      register: sshd_config_result
+      changed_when: false
+
+    - name: Check listening ports
+      ansible.builtin.shell: "ss -lntup || netstat -lntup || true"
+      register: listening_ports_result
+      changed_when: false
+
+    - name: Check recent failed logins
+      ansible.builtin.shell: "lastb -n 20 2>/dev/null || true"
+      register: failed_login_result
+      changed_when: false
+
+    - name: Check sudo users
+      ansible.builtin.shell: "getent group sudo; getent group wheel || true"
+      register: sudo_users_result
+      changed_when: false
+
+    - name: Show security report
+      ansible.builtin.debug:
+        msg:
+          hostname: "{{ inventory_hostname }}"
+          sshd_config: "{{ sshd_config_result.stdout_lines }}"
+          listening_ports: "{{ listening_ports_result.stdout_lines }}"
+          recent_failed_logins: "{{ failed_login_result.stdout_lines }}"
+          sudo_users: "{{ sudo_users_result.stdout_lines }}"
+

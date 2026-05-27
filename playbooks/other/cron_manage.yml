@@ -1,0 +1,35 @@
+---
+- name: Manage cron job
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    cron_name: ""
+    cron_command: ""
+    cron_user: root
+    cron_state: present
+    minute: "*"
+    hour: "*"
+    day: "*"
+    month: "*"
+    weekday: "*"
+  tasks:
+    - name: Validate cron variables
+      ansible.builtin.assert:
+        that:
+          - cron_name | length > 0
+          - cron_state in ['present', 'absent']
+        fail_msg: "cron_name 必填；cron_state 支持 present/absent"
+
+    - name: Manage cron
+      ansible.builtin.cron:
+        name: "{{ cron_name }}"
+        user: "{{ cron_user }}"
+        job: "{{ cron_command }}"
+        state: "{{ cron_state }}"
+        minute: "{{ minute }}"
+        hour: "{{ hour }}"
+        day: "{{ day }}"
+        month: "{{ month }}"
+        weekday: "{{ weekday }}"
+

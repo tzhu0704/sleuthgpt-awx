@@ -1,0 +1,41 @@
+---
+- name: Kubernetes node check via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Get node info via K8s API
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os
+        from kubernetes import client, config
+
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        v1 = client.CoreV1Api()
+
+        nodes = v1.list_node(_request_timeout=10).items
+        for node in nodes:
+            addrs = {a.type: a.address for a in node.status.addresses or []}
+            conds = {c.type: c.status for c in node.status.conditions or []}
+            cap = node.status.capacity or {}
+            alloc = node.status.allocatable or {}
+            info = node.status.node_info or {}
+            print(f"NODE: {node.metadata.name}")
+            print(f"  IP: {addrs.get('InternalIP','?')}")
+            print(f"  OS: {info.architecture} {info.os_image}")
+            print(f"  Kubelet: {info.kubelet_version}")
+            print(f"  Runtime: {info.container_runtime_version}")
+            print(f"  CPU: {alloc.get('cpu','?')}/{cap.get('cpu','?')}")
+            print(f"  Memory: {alloc.get('memory','?')}/{cap.get('memory','?')}")
+            print(f"  Pods: {alloc.get('pods','?')}/{cap.get('pods','?')}")
+            print("  Conditions:")
+            for k, v in sorted(conds.items()):
+                print(f"    {k}: {v}")
+            print()
+        PY
+      register: result
+      changed_when: false
+
+    - name: Node check report
+      ansible.builtin.debug:
+        var: result.stdout_lines

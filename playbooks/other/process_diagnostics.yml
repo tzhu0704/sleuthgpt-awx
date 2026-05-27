@@ -1,0 +1,22 @@
+---
+- name: Process diagnostics
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    process_keyword: ""
+  tasks:
+    - name: Collect process list
+      ansible.builtin.shell: |
+        if [ -n "{{ process_keyword }}" ]; then
+          ps -eo pid,ppid,user,stat,pcpu,pmem,etime,comm,args | grep -i -- "{{ process_keyword }}" | grep -v grep || true
+        else
+          ps -eo pid,ppid,user,stat,pcpu,pmem,etime,comm,args --sort=-pcpu | head -50
+        fi
+      register: process_result
+      changed_when: false
+
+    - name: Show process diagnostics
+      ansible.builtin.debug:
+        var: process_result.stdout_lines
+

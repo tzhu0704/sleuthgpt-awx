@@ -1,0 +1,13 @@
+apiVersion: v2
+name: awx-cn
+description: AWX Operator based AWX deployment for China/offline-friendly Kubernetes environments
+type: application
+version: 0.1.0
+appVersion: "24.6.1"
+kubeVersion: ">=1.23.0-0"
+keywords:
+  - awx
+  - ansible
+  - awx-operator
+maintainers:
+  - name: local

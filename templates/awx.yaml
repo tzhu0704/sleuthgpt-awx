@@ -1,0 +1,37 @@
+{{- if .Values.awx.enabled }}
+apiVersion: awx.ansible.com/v1beta1
+kind: AWX
+metadata:
+  name: {{ .Values.awx.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "awx-cn.labels" . | nindent 4 }}
+spec:
+  admin_user: {{ .Values.awx.adminUser | quote }}
+  admin_password_secret: {{ .Values.awx.name }}-admin-password
+  postgres_configuration_secret: {{ .Values.awx.name }}-postgres-configuration
+  secret_key_secret: {{ .Values.awx.name }}-secret-key
+
+  service_type: {{ .Values.awx.serviceType }}
+  {{- if eq .Values.awx.serviceType "nodeport" }}
+  nodeport_port: {{ .Values.awx.nodePort }}
+  {{- end }}
+  ingress_type: {{ .Values.awx.ingressType }}
+
+  image: {{ .Values.awx.image.repository }}
+  image_version: {{ .Values.awx.image.tag | quote }}
+  image_pull_policy: {{ .Values.awx.image.pullPolicy }}
+
+  redis_image: {{ .Values.awx.redis.repository }}
+  redis_image_version: {{ .Values.awx.redis.tag | quote }}
+
+  init_container_image: {{ .Values.awx.ee.repository }}
+  init_container_image_version: {{ .Values.awx.ee.tag | quote }}
+  control_plane_ee_image: {{ .Values.awx.ee.repository }}:{{ .Values.awx.ee.tag }}
+  ee_images:
+    - name: AWX EE
+      image: {{ .Values.awx.ee.repository }}:{{ .Values.awx.ee.tag }}
+
+  projects_persistence: {{ .Values.awx.projectsPersistence }}
+  no_log: {{ .Values.awx.noLog }}
+{{- end }}

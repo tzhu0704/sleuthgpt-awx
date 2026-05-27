@@ -1,0 +1,17 @@
+---
+- name: VMware virtual machine list
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Get all VMs
+      community.vmware.vmware_vm_info:
+      register: vm_info
+
+    - name: Show VM list
+      ansible.builtin.debug:
+        msg: |
+          === Virtual Machines ({{ vm_info.virtual_machines | length }}) ===
+          {% for vm in vm_info.virtual_machines | sort(attribute='guest_name') %}
+          {{ vm.guest_name[:50] }} | {{ vm.ip_address or 'N/A' }} | {{ vm.power_state }} | CPU={{ vm.hw_cpu_nums }} Mem={{ (vm.hw_memtotal_mb / 1024) | round(1) }}GB | {{ vm.folder.split('/')[-1] if vm.folder else '' }}
+          {% endfor %}

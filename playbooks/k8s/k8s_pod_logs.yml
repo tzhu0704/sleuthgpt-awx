@@ -1,0 +1,53 @@
+---
+- name: Kubernetes pod logs via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    namespace: default
+    pod_name: ""
+    container_name: ""
+    tail_lines: 200
+  tasks:
+    - name: Validate pod_name
+      ansible.builtin.assert:
+        that:
+          - pod_name | length > 0
+        fail_msg: "pod_name is required"
+
+    - name: Get pod logs via K8s API
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os, sys
+        from kubernetes import client, config
+
+        ns = os.environ["NAMESPACE"]
+        pod = os.environ["POD_NAME"]
+        container = os.environ.get("CONTAINER_NAME", "")
+        tail = int(os.environ.get("TAIL", 200))
+
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        v1 = client.CoreV1Api()
+
+        try:
+            if container:
+                logs = v1.read_namespaced_pod_log(pod, ns, container=container, tail_lines=tail, _request_timeout=20)
+            else:
+                logs = v1.read_namespaced_pod_log(pod, ns, tail_lines=tail, _request_timeout=20)
+            print(logs)
+        except Exception as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+        PY
+      register: result
+      changed_when: false
+      failed_when: false
+      environment:
+        NAMESPACE: "{{ namespace }}"
+        POD_NAME: "{{ pod_name }}"
+        CONTAINER_NAME: "{{ container_name }}"
+        TAIL: "{{ tail_lines }}"
+
+    - name: Pod logs
+      ansible.builtin.debug:
+        var: result.stdout_lines

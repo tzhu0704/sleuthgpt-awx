@@ -1,0 +1,26 @@
+---
+- name: Docker cleanup
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    dry_run: true
+  tasks:
+    - name: Show Docker cleanup candidates
+      ansible.builtin.command: docker system df
+      register: docker_df
+      changed_when: false
+      failed_when: false
+
+    - name: Run Docker prune
+      ansible.builtin.command: docker system prune -af
+      register: prune_result
+      when: not dry_run | bool
+
+    - name: Show Docker cleanup result
+      ansible.builtin.debug:
+        msg:
+          dry_run: "{{ dry_run }}"
+          before: "{{ docker_df.stdout_lines | default([]) }}"
+          prune: "{{ prune_result.stdout_lines | default([]) }}"
+

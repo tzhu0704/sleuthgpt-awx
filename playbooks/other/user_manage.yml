@@ -1,0 +1,27 @@
+---
+- name: Manage local user
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    target_user: ""
+    user_state: present
+    user_groups: ""
+    append_groups: true
+    shell_path: /bin/bash
+  tasks:
+    - name: Validate user variables
+      ansible.builtin.assert:
+        that:
+          - target_user | length > 0
+          - user_state in ['present', 'absent']
+        fail_msg: "target_user 必填；user_state 支持 present/absent"
+
+    - name: Manage user
+      ansible.builtin.user:
+        name: "{{ target_user }}"
+        state: "{{ user_state }}"
+        groups: "{{ user_groups | default(omit, true) }}"
+        append: "{{ append_groups | bool }}"
+        shell: "{{ shell_path }}"
+

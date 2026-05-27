@@ -1,0 +1,26 @@
+---
+- name: VMware ESXi host info
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Get all ESXi hosts
+      community.vmware.vmware_host_facts:
+      register: hosts
+
+    - name: Get host config facts
+      community.vmware.vmware_host_config_info:
+      register: host_configs
+
+    - name: Show host details
+      ansible.builtin.debug:
+        msg: |
+          === ESXi Hosts ({{ hosts.ansible_facts | length }}) ===
+          {% for name, facts in hosts.ansible_facts.items() %}
+          --- {{ name }} ---
+            Model: {{ facts.ansible_distribution }} {{ facts.ansible_distribution_version }}
+            CPU: {{ facts.hw_processor_count }} x {{ facts.hw_processor_model[:60] if facts.hw_processor_model else 'N/A' }}
+            Memory: {{ (facts.hw_memtotal_mb / 1024) | round(1) }} GB
+            Connection: {{ facts.hw_connection_state }}
+            Num VMs: {{ facts.vm_count | default('?') }}
+          {% endfor %}

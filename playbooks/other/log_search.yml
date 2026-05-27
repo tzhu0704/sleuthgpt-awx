@@ -1,0 +1,24 @@
+---
+- name: Search logs
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    log_path: /var/log/syslog
+    keyword: error
+    tail_lines: 200
+  tasks:
+    - name: Search keyword in log
+      ansible.builtin.shell: |
+        if [ -f "{{ log_path }}" ]; then
+          tail -n {{ tail_lines | int }} "{{ log_path }}" | grep -i -- "{{ keyword }}" || true
+        else
+          echo "log file not found: {{ log_path }}"
+        fi
+      register: log_result
+      changed_when: false
+
+    - name: Show log search result
+      ansible.builtin.debug:
+        var: log_result.stdout_lines
+

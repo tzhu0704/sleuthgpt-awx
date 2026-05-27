@@ -1,0 +1,21 @@
+---
+- name: TCP connectivity check
+  hosts: all
+  gather_facts: false
+  vars:
+    target_host: 10.0.0.141
+    target_port: 22
+    timeout_seconds: 5
+  tasks:
+    - name: Check TCP port
+      ansible.builtin.wait_for:
+        host: "{{ target_host }}"
+        port: "{{ target_port | int }}"
+        timeout: "{{ timeout_seconds | int }}"
+      register: tcp_result
+      failed_when: false
+
+    - name: Show TCP check result
+      ansible.builtin.debug:
+        var: tcp_result
+

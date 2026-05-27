@@ -1,0 +1,44 @@
+---
+- name: VMware vCenter overview
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Get vCenter info
+      community.vmware.vmware_about_info:
+      register: about
+
+    - name: Get hosts info
+      community.vmware.vmware_host_facts:
+      register: hosts_result
+
+    - name: Get datastore info
+      community.vmware.vmware_datastore_info:
+      register: datastores
+
+    - name: Get cluster info
+      community.vmware.vmware_cluster_info:
+      register: clusters
+
+    - name: Show vCenter overview
+      ansible.builtin.debug:
+        msg:
+          - "=== vCenter ==="
+          - "  Version: {{ about.about_info.version }}"
+          - "  Build: {{ about.about_info.build }}"
+          - "  API: {{ about.about_info.api_version }}"
+          - ""
+          - "=== Clusters ==="
+          - "{% for key, val in clusters.cluster_info.items() %}"
+          - "  {{ key }}"
+          - "{% endfor %}"
+          - ""
+          - "=== ESXi Hosts ({{ hosts_result.ansible_facts | length }}) ==="
+          - "{% for host_key, host_val in hosts_result.ansible_facts.items() %}"
+          - "  {{ host_key }}"
+          - "{% endfor %}"
+          - ""
+          - "=== Datastores ==="
+          - "{% for ds in datastores.datastores %}"
+          - "  {{ ds.name }}  Type={{ ds.type }}  Capacity={{ (ds.capacity / 1024 / 1024 / 1024) | round(1) }}GB  Free={{ (ds.freeSpace / 1024 / 1024 / 1024) | round(1) }}GB"
+          - "{% endfor %}"

@@ -1,0 +1,22 @@
+---
+- name: Docker diagnostics
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Collect Docker status
+      ansible.builtin.shell: |
+        docker version 2>/dev/null || true
+        echo "--- containers ---"
+        docker ps -a 2>/dev/null || true
+        echo "--- images ---"
+        docker images 2>/dev/null || true
+        echo "--- disk usage ---"
+        docker system df 2>/dev/null || true
+      register: docker_result
+      changed_when: false
+
+    - name: Show Docker diagnostics
+      ansible.builtin.debug:
+        var: docker_result.stdout_lines
+

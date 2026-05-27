@@ -1,0 +1,70 @@
+---
+- name: VMware VM snapshot management
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm_name: ""
+    action: list
+    snap_name: ""
+  tasks:
+    - name: Validate inputs
+      ansible.builtin.assert:
+        that:
+          - vm_name | length > 0
+          - action in ["list", "create", "remove", "revert"]
+        fail_msg: "vm_name required; action must be one of: list, create, remove, revert"
+
+    - name: List snapshots
+      community.vmware.vmware_guest_snapshot_info:
+        name: "{{ vm_name }}"
+      register: snap_info
+      when: action == "list"
+
+    - name: Show snapshot list
+      ansible.builtin.debug:
+        msg: |
+          === Snapshots for {{ vm_name }} ===
+          {% for snap in snap_info.guest_snapshots.snapshots %}
+          {% if snap.name is defined %}{% set ns = namespace(name=snap.name, desc=snap.description|default(''), time=snap.creation_time[:19] if snap.creation_time else 'N/A', state=snap.state) %}{% elif snap.snapshot_name is defined %}{% set ns = namespace(name=snap.snapshot_name, desc='', time='', state='') %}
+          {% else %}{% set ns = namespace(name=snap|string, desc='', time='', state='') %}{% endif %}
+            {{ ns.name }}  {{ ns.time }}  {{ ns.state }}
+          {% endfor %}
+      when: action == "list"
+
+    - name: Validate snap_name for create/remove/revert
+      ansible.builtin.assert:
+        that:
+          - snap_name | length > 0
+        fail_msg: "snap_name is required for create/remove/revert actions"
+      when: action != "list"
+
+    - name: Create snapshot
+      community.vmware.vmware_guest_snapshot:
+        name: "{{ vm_name }}"
+        snapshot_name: "{{ snap_name }}"
+        description: "AWX snapshot created at {{ ansible_date_time.iso8601 }}"
+        state: present
+      register: snap_result
+      when: action == "create"
+
+    - name: Remove snapshot
+      community.vmware.vmware_guest_snapshot:
+        name: "{{ vm_name }}"
+        snapshot_name: "{{ snap_name }}"
+        state: absent
+      register: snap_result
+      when: action == "remove"
+
+    - name: Revert snapshot
+      community.vmware.vmware_guest_snapshot:
+        name: "{{ vm_name }}"
+        snapshot_name: "{{ snap_name }}"
+        state: revert
+      register: snap_result
+      when: action == "revert"
+
+    - name: Show result
+      ansible.builtin.debug:
+        var: snap_result
+      when: action != "list"

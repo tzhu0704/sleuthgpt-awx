@@ -1,0 +1,60 @@
+---
+- name: Kubernetes rollout restart via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    namespace: default
+    workload_kind: deployment
+    workload_name: ""
+    dry_run: true
+  tasks:
+    - name: Validate variables
+      ansible.builtin.assert:
+        that:
+          - workload_name | length > 0
+          - workload_kind in ["deployment", "statefulset", "daemonset"]
+        fail_msg: "workload_name required; workload_kind: deployment/statefulset/daemonset"
+
+    - name: Show plan (dry run)
+      ansible.builtin.debug:
+        msg: "Would restart {{ workload_kind }}/{{ workload_name }} in namespace {{ namespace }}"
+      when: dry_run | bool
+
+    - name: Execute rollout restart
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os, sys, datetime
+        from kubernetes import client, config
+
+        ns = os.environ["NAMESPACE"]
+        kind = os.environ["WORKLOAD_KIND"]
+        name = os.environ["WORKLOAD_NAME"]
+
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        apps_v1 = client.AppsV1Api()
+
+        now = datetime.datetime.now(datetime.timezone.utc)
+        ts = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+        patch = {"spec": {"template": {"metadata": {"annotations": {"kubectl.kubernetes.io/restartedAt": ts}}}}}
+
+        if kind == "deployment":
+            apps_v1.patch_namespaced_deployment(name, ns, patch)
+        elif kind == "statefulset":
+            apps_v1.patch_namespaced_stateful_set(name, ns, patch)
+        elif kind == "daemonset":
+            apps_v1.patch_namespaced_daemon_set(name, ns, patch)
+        print(f"Restarted {kind}/{name} in namespace {ns}")
+        PY
+      register: result
+      changed_when: true
+      when: not dry_run | bool
+      environment:
+        NAMESPACE: "{{ namespace }}"
+        WORKLOAD_KIND: "{{ workload_kind }}"
+        WORKLOAD_NAME: "{{ workload_name }}"
+
+    - name: Restart result
+      ansible.builtin.debug:
+        var: result.stdout_lines
+      when: not dry_run | bool

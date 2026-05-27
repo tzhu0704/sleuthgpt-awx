@@ -1,0 +1,53 @@
+---
+- name: Kubernetes cluster health check via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Get cluster health via K8s API
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os
+        from kubernetes import client, config
+        from datetime import datetime, timezone
+
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        v1 = client.CoreV1Api()
+
+        print("=== NODES ===")
+        nodes = v1.list_node(_request_timeout=10).items
+        for node in nodes:
+            addrs = {a.type: a.address for a in node.status.addresses or []}
+            conds = {c.type: c.status for c in node.status.conditions or []}
+            healthy = "Ready" if conds.get("Ready") == "True" else "NotReady"
+            ver = node.status.node_info.kubelet_version
+            print(f"{node.metadata.name:<30} {healthy:<10} {addrs.get('InternalIP',''):<16} {ver}")
+
+        print(f"\n=== NAMESPACES ({len(v1.list_namespace(_request_timeout=10).items)}) ===")
+        for ns in v1.list_namespace(_request_timeout=10).items:
+            print(f"  {ns.metadata.name:<20} {ns.status.phase}")
+
+        print("\n=== NON-RUNNING PODS ===")
+        all_pods = v1.list_pod_for_all_namespaces(_request_timeout=15).items
+        problems = [p for p in all_pods if p.status.phase != "Running"]
+        if problems:
+            for p in problems[:50]:
+                print(f"  {p.metadata.namespace}/{p.metadata.name}  Phase={p.status.phase}")
+        else:
+            print("  All pods running normally")
+
+        print("\n=== RECENT EVENTS (last 30) ===")
+        events = v1.list_event_for_all_namespaces(_request_timeout=10).items
+        events.sort(key=lambda e: e.last_timestamp or e.event_time or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+        for e in events[:30]:
+            ts = str(e.last_timestamp or e.event_time or "")[:19]
+            ns_name = f"{e.involved_object.namespace}/{e.involved_object.name}"
+            msg = (e.message or "")[:120]
+            print(f"  {ts} {e.type:<8} {ns_name}: {msg}")
+        PY
+      register: result
+      changed_when: false
+
+    - name: Cluster health report
+      ansible.builtin.debug:
+        var: result.stdout_lines

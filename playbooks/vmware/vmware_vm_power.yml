@@ -1,0 +1,33 @@
+---
+- name: VMware VM power management
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    vm_name: ""
+    state: powered-on
+  tasks:
+    - name: Validate inputs
+      ansible.builtin.assert:
+        that:
+          - vm_name | length > 0
+          - state in ["powered-on", "powered-off", "shutdown-guest", "reboot-guest", "restart-guest"]
+        fail_msg: "vm_name required; state must be one of: powered-on, powered-off, shutdown-guest, reboot-guest, restart-guest"
+
+    - name: Show current VM state
+      community.vmware.vmware_vm_info:
+        vm_name: "{{ vm_name }}"
+      register: vm_current
+
+    - name: Show planned action
+      ansible.builtin.debug:
+        msg:
+          - "VM: {{ vm_name }}"
+          - "Current State: {{ vm_current.virtual_machines[0].power_state if vm_current.virtual_machines else 'VM Not Found' }}"
+          - "Action: {{ state }}"
+
+    - name: Set VM power state
+      community.vmware.vmware_guest_powerstate:
+        name: "{{ vm_name }}"
+        state: "{{ state }}"
+      register: power_result

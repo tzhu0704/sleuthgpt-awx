@@ -1,0 +1,59 @@
+---
+- name: Kubernetes scale workload via API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    namespace: default
+    workload_kind: deployment
+    workload_name: ""
+    replicas: 1
+    dry_run: true
+  tasks:
+    - name: Validate variables
+      ansible.builtin.assert:
+        that:
+          - workload_name | length > 0
+          - workload_kind in ["deployment", "statefulset"]
+          - replicas | int >= 0
+        fail_msg: "workload_name required; workload_kind: deployment/statefulset; replicas >= 0"
+
+    - name: Show plan (dry run)
+      ansible.builtin.debug:
+        msg: "Would scale {{ workload_kind }}/{{ workload_name }} to {{ replicas }} replicas in namespace {{ namespace }}"
+      when: dry_run | bool
+
+    - name: Execute scale
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import os, sys
+        from kubernetes import client, config
+
+        ns = os.environ["NAMESPACE"]
+        kind = os.environ["WORKLOAD_KIND"]
+        name = os.environ["WORKLOAD_NAME"]
+        replicas = int(os.environ["REPLICAS"])
+
+        config.load_kube_config(config_file=os.environ["KUBECONFIG"])
+        apps_v1 = client.AppsV1Api()
+
+        body = {"spec": {"replicas": replicas}}
+        if kind == "deployment":
+            apps_v1.patch_namespaced_deployment_scale(name, ns, body)
+        elif kind == "statefulset":
+            apps_v1.patch_namespaced_stateful_set_scale(name, ns, body)
+        print(f"Scaled {kind}/{name} to {replicas} replicas in namespace {ns}")
+        PY
+      register: result
+      changed_when: true
+      when: not dry_run | bool
+      environment:
+        NAMESPACE: "{{ namespace }}"
+        WORKLOAD_KIND: "{{ workload_kind }}"
+        WORKLOAD_NAME: "{{ workload_name }}"
+        REPLICAS: "{{ replicas }}"
+
+    - name: Scale result
+      ansible.builtin.debug:
+        var: result.stdout_lines
+      when: not dry_run | bool
